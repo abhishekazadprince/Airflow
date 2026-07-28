@@ -1,0 +1,2248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Differential Equations, Mesh Geometry &amp; the Wind Tunnel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+    
+    <!-- Three.js for 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <!-- Post-processing pipeline: physically-based bloom off bright highlights/reflections,
+         plus a light film-grain + vignette pass, for a cinematic, camera-shot feel rather than
+         a flat raw render. -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/SSAOShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
+    
+    <!-- Chart.js for High Precision Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- MathJax for equation typesetting -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+            options: { skipHtmlTags: ['script','noscript','style','textarea','pre'] }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+
+    <style>
+        :root {
+            --ink-950: #020617;
+            --ink-900: #0f172a;
+            --ink-800: #1e293b;
+            --ink-700: #334155;
+            --mist-400: #94a3b8;
+            --mist-200: #cbd5e1;
+            --paper: #f8fafc;
+            --sky: #38bdf8;
+            --sky-deep: #0ea5e9;
+            --amber: #fbbf24;
+        }
+
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .serif { font-family: 'Source Serif 4', Georgia, serif; }
+
+        /* ============ ARTICLE SECTION ============ */
+        #article-section {
+            position: relative;
+            width: 100%;
+            padding: 6rem 1.5rem 5rem;
+            background:
+                radial-gradient(ellipse 900px 500px at 15% -10%, rgba(56,189,248,0.10), transparent 60%),
+                radial-gradient(ellipse 700px 500px at 90% 10%, rgba(251,191,36,0.06), transparent 55%),
+                var(--ink-950);
+            border-bottom: 1px solid var(--ink-800);
+        }
+
+        .article-inner { max-width: 760px; margin: 0 auto; }
+
+        .kicker {
+            display: inline-flex; align-items: center; gap: 0.6rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase;
+            color: var(--sky); margin-bottom: 1.4rem;
+        }
+        .kicker::before { content: ""; width: 26px; height: 1px; background: var(--sky); display: inline-block; }
+
+        h1.article-title {
+            font-family: 'Source Serif 4', serif;
+            font-weight: 600;
+            font-size: clamp(2.1rem, 5vw, 3.4rem);
+            line-height: 1.08;
+            letter-spacing: -0.01em;
+            color: var(--paper);
+            margin: 0 0 2.4rem;
+        }
+        h1.article-title em { font-style: italic; color: var(--sky); }
+
+        .lede-rule { width: 64px; height: 3px; background: linear-gradient(90deg, var(--sky), transparent); margin: 0 0 2.6rem; }
+
+        .prose-block p { font-size: 1.09rem; line-height: 1.85; color: var(--mist-200); margin: 0 0 1.7rem; }
+        .prose-block p::first-letter { color: var(--paper); }
+
+        .divider-glyph { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin: 3rem 0; color: var(--ink-700); }
+        .divider-glyph .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--ink-700); }
+
+        #equations {
+            margin-top: 1rem; padding: 2rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--ink-800);
+            border-radius: 1rem;
+        }
+        #equations h2 { font-family: 'Source Serif 4', serif; font-size: 1.4rem; font-weight: 600; color: var(--paper); margin: 0 0 0.4rem; }
+        #equations .eq-sub { font-size: 0.85rem; color: var(--mist-400); margin-bottom: 1.8rem; }
+        .eq-row { display: grid; grid-template-columns: 1fr; gap: 0.4rem; padding: 1.1rem 0; border-top: 1px solid rgba(255,255,255,0.06); }
+        .eq-row:first-of-type { border-top: none; padding-top: 0; }
+        .eq-label { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sky); }
+        .eq-math { font-size: 1.05rem; color: var(--paper); overflow-x: auto; padding: 0.2rem 0; }
+        .eq-note { font-size: 0.88rem; color: var(--mist-400); line-height: 1.6; }
+
+        #scroll-cta { margin: 3rem auto 0; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; }
+        #scroll-cta .cta-btn {
+            font-family: 'Inter', sans-serif; font-weight: 600; font-size: 0.95rem;
+            color: var(--ink-950);
+            background: linear-gradient(135deg, var(--sky), var(--sky-deep));
+            border: none; padding: 0.9rem 1.8rem; border-radius: 9999px; cursor: pointer;
+            display: flex; align-items: center; gap: 0.6rem;
+            box-shadow: 0 10px 30px -8px rgba(14,165,233,0.55);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        #scroll-cta .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 34px -6px rgba(14,165,233,0.7); }
+        #scroll-cta .cta-btn svg { animation: bob 1.8s ease-in-out infinite; }
+        @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+        #scroll-cta .cta-hint { font-size: 0.78rem; color: var(--ink-700); font-family: 'JetBrains Mono', monospace; letter-spacing: 0.05em; }
+
+        /* ============ SIMULATION SECTION ============ */
+        #simulation-section {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            background-color: #000;
+        }
+
+        #simulation-pane {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Fullscreen modifications */
+        #simulation-pane:fullscreen {
+            width: 100vw;
+            height: 100vh;
+        }
+        #simulation-pane.pseudo-fullscreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 9999;
+            background-color: #000;
+        }
+
+        #section-label {
+            position: absolute;
+            top: 1.5rem; left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            padding: 0.5rem 1rem;
+            font-size: 0.68rem;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--mist-400);
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 9999px;
+            border: 1px solid rgba(255,255,255,0.08);
+            pointer-events: none;
+        }
+        #section-label strong { color: var(--sky); }
+        
+        #canvas-container {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0.75rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Bottom Control Bar */
+        #bottom-toolbar {
+            position: absolute;
+            bottom: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            padding: 0.5rem;
+            gap: 1rem;
+            z-index: 20;
+            border-radius: 9999px;
+            width: max-content;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .toolbar-divider {
+            width: 1px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-weight: 500;
+            font-size: 0.875rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .btn:hover:not(:disabled) {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: rgba(56, 189, 248, 0.4);
+            color: #fff;
+        }
+        
+        .btn.active-step {
+            background: #0ea5e9;
+            border-color: #38bdf8;
+            color: #fff;
+            box-shadow: 0 0 15px rgba(14, 165, 233, 0.4);
+        }
+        
+        .btn.panel-active {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: rgba(245, 158, 11, 0.5);
+            color: #fbbf24;
+        }
+
+        .btn.smoke-active {
+            background: linear-gradient(90deg, rgba(217,70,239,0.25), rgba(56,189,248,0.25));
+            border-color: rgba(217, 70, 239, 0.5);
+            color: #f0abfc;
+            box-shadow: 0 0 15px rgba(217, 70, 239, 0.35);
+        }
+
+        .btn.tunnel-active {
+            background: rgba(148, 163, 184, 0.2);
+            border-color: rgba(203, 213, 225, 0.5);
+            color: #e2e8f0;
+            box-shadow: 0 0 15px rgba(148, 163, 184, 0.3);
+        }
+
+        .btn.mesh-active {
+            background: rgba(56, 189, 248, 0.18);
+            border-color: rgba(56, 189, 248, 0.5);
+            color: #7dd3fc;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+        }
+
+        /* Cinematic vignette for Wind Tunnel mode — kept light, since the chamber structure,
+           haze and floodlighting now do the work of "feeling like a tunnel", not darkness. */
+        #canvas-container.tunnel-mode::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 5;
+            background: radial-gradient(ellipse at center, transparent 55%, rgba(2,8,20,0.38) 100%);
+        }
+
+        /* Faint diagonal glass-panel sheen sweeping the test-section window, like looking
+           through the acrylic viewing pane of a real tunnel */
+        #canvas-container.tunnel-mode::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 6;
+            background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.09) 48%, transparent 60%);
+            mix-blend-mode: screen;
+        }
+
+        .btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .overlay-panel {
+            position: absolute;
+            z-index: 30;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            transform: translateY(10px);
+        }
+        
+        .overlay-panel.visible {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+
+        #data-panel { top: 1.5rem; left: 1.5rem; width: 320px; padding: 1.25rem; }
+        #chart-panel { bottom: 6rem; left: 1.5rem; width: 400px; padding: 1.25rem; }
+        #settings-panel { bottom: 6rem; right: 1.5rem; width: 300px; padding: 1.25rem; }
+        #tables-panel { top: 1.5rem; left: 1.5rem; width: 440px; padding: 1.25rem; max-height: 75vh; overflow-y: auto; }
+
+        .btn.tables-active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.55);
+            color: #7dd3fc;
+        }
+
+        .numeric-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+        .numeric-table th {
+            text-align: right; padding: 0.35rem 0.5rem;
+            color: var(--sky); font-weight: 500;
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+            white-space: nowrap;
+        }
+        .numeric-table td { text-align: right; padding: 0.3rem 0.5rem; color: var(--mist-200); border-bottom: 1px solid rgba(255,255,255,0.04); }
+        .numeric-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+        .numeric-table th:first-child, .numeric-table td:first-child { text-align: left; color: var(--mist-400); }
+        .table-caption { font-size: 0.8rem; color: var(--mist-400); line-height: 1.5; margin: 0 0 0.9rem; }
+        .table-note { font-size: 0.72rem; color: var(--ink-700); margin-top: 0.7rem; line-height: 1.5; }
+
+        .stall-ok { color: #34d399; }
+        .stall-warn { color: #fbbf24; }
+        .stall-bad { color: #f87171; }
+
+        /* Velocity colorbar legend (shown during Simulate step) */
+        #legend-panel {
+            top: 4.5rem;
+            right: 1.5rem;
+            width: 180px;
+            padding: 0.9rem 1rem;
+            z-index: 30;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            transform: translateY(10px);
+        }
+        #legend-panel.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        #legend-panel .bar {
+            height: 10px;
+            width: 100%;
+            border-radius: 9999px;
+            margin: 0.5rem 0 0.35rem 0;
+            background: linear-gradient(90deg, #1e40ff 0%, #22d3ee 25%, #34d399 45%, #fde047 65%, #fb923c 82%, #ef4444 100%);
+        }
+        #legend-panel .scale-labels { display: flex; justify-content: space-between; font-size: 0.65rem; color: #94a3b8; }
+
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .data-row:last-child { border-bottom: none; }
+        
+        .slider-container { margin-bottom: 1rem; }
+        .slider-container label { display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 0.5rem; color: #94a3b8; }
+        input[type=range] { width: 100%; accent-color: #38bdf8; }
+
+        /* Fullscreen Button */
+        #fs-btn {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            z-index: 20;
+            background: rgba(0,0,0,0.5);
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            cursor: pointer;
+        }
+        #fs-btn:hover { background: rgba(56, 189, 248, 0.3); }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+        @media (max-width: 768px) {
+            #article-section { padding: 4.5rem 1.25rem 3.5rem; }
+            #data-panel, #chart-panel, #settings-panel, #tables-panel { width: 88vw; left: 6vw; right: 6vw; }
+            #chart-panel { bottom: 8rem; }
+            #settings-panel { bottom: 8rem; top: auto; }
+            #tables-panel { top: 4.5rem; max-height: 60vh; }
+            #bottom-toolbar { flex-wrap: wrap; width: 95%; justify-content: center; bottom: 0.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ============ ARTICLE ============ -->
+    <article id="article-section">
+        <div class="article-inner">
+            <span class="kicker">Computational Geometry &amp; Fluid Dynamics</span>
+            <h1 class="article-title">Prakriti aur Praghat<br><em>the mathematics of the real</em></h1>
+            <div class="lede-rule"></div>
+
+            <div class="prose-block">
+                <p>A simple equation has the solution always as a number. But for differential equations the solutions are a list or table of numbers, mathematically called a function. These numbers are generated according to certain rules or algorithms called differential equations. For example, the derivative of a function is the function itself; there could be such a rule, and when the numbers are generated in the form of a table from such rules they are called a function; in this particular case, the function is called the exponential function. Similarly, there could be other rules, like the second derivative of a function is minus the function itself, this time being the sine/cosine functions. And these particular cases could be evaluated with the simple rule of unitary method taught in primary classes as "5 kg costs 30 rupees; what is the cost for 8 kg?" When one quantity is dependent only on one another quantity with different values at different times the differential equation is called an ordinary differential equation, but in some cases, like fluid dynamics, one quantity can be simultaneously dependent on many quantities; such equations are partial differential equations, and their solution is not only in the form of a quantity dependent on another quantity but on many quantities, or more formally, a single-variable function is the solution of an ordinary differential equation, which means the numerical table would only have two columns filled with uncountable rows, but a PDE has a multivariable function as its solution, which also means a table with many rows and many columns. Such tables are very hard to represent simply on a normal 2D graph; that's why simulations are used.</p>
+
+                <p>In scientific computation, such as the simulation of the airflow around an airplane wing, one typically partitions the space around the wing into simpler regions such as triangles (as shown below), and uses the same simple approximation (such as a linear function) for the flow in each region. The computation of this approximation involves the numerical solution of differential equations. Where do these triangles come from? Typically, the actual input consists of a description of the wing's outline, and some algorithm must construct the triangles from that input—this is another example of a geometric computation.</p>
+
+                <p>The purpose of presenting the subject in this way is intentionally pedagogical rather than formally axiomatic. Most readers are already familiar with the mathematics they learned in middle school and usually never forget ideas such as proportional reasoning or the unitary method, whereas the real conceptual difficulty begins when the solution of an equation is no longer a single number but an entire function. For that reason, the emphasis here is deliberately placed on understanding the central idea of differential equations before introducing their technical formalism. The historical meaning of the word algorithm is also used in its broader computational sense, following its development from algorismus and Hisab al-Hind rather than restricting it only to modern computer science terminology. Likewise, familiar functions such as the exponential, sine, and cosine functions are introduced only to convey the common idea that different derivative rules generate different functions, without interrupting the conceptual flow with technical details at the very first encounter. The connection with the unitary method is also intentional, since historically and computationally it provides an intuitive bridge toward Euler's method and later higher-order numerical methods, just as many practical problems are first approached through their simplest approximations before moving to more sophisticated techniques. The accompanying interactive three-dimensional simulations develop these ideas further through realistic airflow around an airplane wing, computational geometry, mesh generation, and numerical solutions of differential equations, where the details omitted here are explored visually rather than interrupting the first conceptual introduction.</p>
+            </div>
+
+            <div class="divider-glyph"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+
+            <!-- Equations, placed last, own content -->
+            <div id="equations">
+                <h2>The formalism, in brief</h2>
+                <p class="eq-sub">The rules referenced above, written out.</p>
+
+                <div class="eq-row">
+                    <span class="eq-label">Rule → Exponential function</span>
+                    <div class="eq-math">\[ \frac{dy}{dx} = y \quad\Longrightarrow\quad y(x) = e^{x} \]</div>
+                    <p class="eq-note">The derivative of the function equals the function itself. An ordinary differential equation (ODE) — one quantity, one independent variable.</p>
+                </div>
+
+                <div class="eq-row">
+                    <span class="eq-label">Rule → Sine / Cosine</span>
+                    <div class="eq-math">\[ \frac{d^2y}{dx^2} = -y \quad\Longrightarrow\quad y(x) = \sin x,\ \cos x \]</div>
+                    <p class="eq-note">The second derivative equals the negative of the function. Same idea, a different generating rule.</p>
+                </div>
+
+                <div class="eq-row">
+                    <span class="eq-label">Unitary method → Euler's method</span>
+                    <div class="eq-math">\[ \text{5 kg} \to \text{₹30} \ \Rightarrow\ \text{8 kg} \to \text{₹}\left(\tfrac{30}{5}\times 8\right) \qquad\Longrightarrow\qquad y_{n+1} = y_n + h\,f(x_n, y_n) \]</div>
+                    <p class="eq-note">The same proportional step used for 8 kg of onions is, computationally, the same step Euler's method takes to build up an unknown function one small increment at a time.</p>
+                </div>
+
+                <div class="eq-row">
+                    <span class="eq-label">ODE vs. PDE</span>
+                    <div class="eq-math">\[ \text{ODE: } y = f(x) \qquad\qquad \text{PDE: } u = f(x, y, z, t) \]</div>
+                    <p class="eq-note">One column of inputs versus many — a table with uncountable rows but two columns, against a table with many rows and many columns.</p>
+                </div>
+
+                <div class="eq-row">
+                    <span class="eq-label">Fluid motion — Navier–Stokes (PDE)</span>
+                    <div class="eq-math">\[ \rho\left(\frac{\partial \mathbf{u}}{\partial t} + \mathbf{u}\cdot\nabla \mathbf{u}\right) = -\nabla p + \mu \nabla^{2}\mathbf{u} + \mathbf{f} \]</div>
+                    <p class="eq-note">Velocity around the wing depends simultaneously on position and time — a multivariable solution, which is why it is simulated rather than graphed.</p>
+                </div>
+            </div>
+
+            <div id="scroll-cta">
+                <button class="cta-btn" onclick="document.getElementById('simulation-section').scrollIntoView({behavior:'smooth'})">
+                    Enter the interactive wind tunnel
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M8 1a.5.5 0 0 1 .5.5v11.793l3.146-3.147a.5.5 0 0 1 .708.708l-4 4a.5.5 0 0 1-.708 0l-4-4a.5.5 0 0 1 .708-.708L7.5 13.293V1.5A.5.5 0 0 1 8 1z"/></svg>
+                </button>
+                <span class="cta-hint">scroll ↓ or tap to explore the mesh, wind tunnel &amp; numerical tables</span>
+            </div>
+        </div>
+    </article>
+
+    <!-- ============ SIMULATION ============ -->
+    <section id="simulation-section">
+        <main id="simulation-pane">
+            
+            <div id="section-label">Interactive workspace — <strong>drag to orbit</strong>, double-tap to recenter</div>
+
+            <button id="fs-btn" onclick="toggleFullScreen()" title="Toggle Full Screen">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M1.5 1a.5.5 0 0 0-.5.5v4a.5.5 0 0 1-1 0v-4A1.5 1.5 0 0 1 1.5 0h4a.5.5 0 0 1 0 1h-4zM10 .5a.5.5 0 0 1 .5-.5h4A1.5 1.5 0 0 1 16 1.5v4a.5.5 0 0 1-1 0v-4a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 1-.5-.5zM.5 10a.5.5 0 0 1 .5.5v4a.5.5 0 0 0 .5.5h4a.5.5 0 0 1 0 1h-4A1.5 1.5 0 0 1 0 14.5v-4a.5.5 0 0 1 .5-.5zm15 0a.5.5 0 0 1 .5.5v4a1.5 1.5 0 0 1-1.5 1.5h-4a.5.5 0 0 1 0-1h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 1 .5-.5z"/>
+                </svg>
+            </button>
+
+            <div id="canvas-container"></div>
+
+            <div id="data-panel" class="glass-panel overlay-panel">
+                <h3 class="text-sm font-semibold text-slate-200 border-b border-slate-700 pb-2 mb-2 uppercase tracking-wider">High Precision Output</h3>
+                <div class="data-row">
+                    <span class="text-slate-400 text-sm">Freestream Vel (V∞)</span>
+                    <span id="dat-vel" class="mono text-blue-400 text-sm">0.000 m/s</span>
+                </div>
+                <div class="data-row">
+                    <span class="text-slate-400 text-sm">Angle of Attack (α)</span>
+                    <span id="dat-aoa" class="mono text-blue-400 text-sm">0.00°</span>
+                </div>
+                <div class="data-row">
+                    <span class="text-slate-400 text-sm">Lift Coefficient (C_L)</span>
+                    <span id="dat-cl" class="mono text-emerald-400 font-medium text-sm">0.0000</span>
+                </div>
+                <div class="data-row">
+                    <span class="text-slate-400 text-sm">Drag Coefficient (C_D)</span>
+                    <span id="dat-cd" class="mono text-rose-400 font-medium text-sm">0.0000</span>
+                </div>
+                <div class="data-row">
+                    <span class="text-slate-400 text-sm">Lift-to-Drag (L/D)</span>
+                    <span id="dat-ld" class="mono text-amber-400 font-medium text-sm">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span class="text-slate-400 text-sm">Reynolds Number (Re)</span>
+                    <span id="dat-re" class="mono text-slate-300 text-sm">0</span>
+                </div>
+                <div class="data-row">
+                    <span class="text-slate-400 text-sm">Boundary Layer</span>
+                    <span id="dat-stall" class="mono stall-ok text-sm">Attached</span>
+                </div>
+            </div>
+
+            <div id="legend-panel" class="glass-panel">
+                <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Flow Speed |V|</h3>
+                <div class="bar"></div>
+                <div class="scale-labels"><span>Slow</span><span>Fast</span></div>
+            </div>
+
+            <div id="chart-panel" class="glass-panel overlay-panel">
+                <div class="flex justify-between items-center border-b border-slate-700 pb-2 mb-2">
+                    <h3 class="text-sm font-semibold text-slate-200 uppercase tracking-wider">Aerodynamic Functions</h3>
+                    <select id="chart-selector" class="bg-slate-800 text-xs text-slate-300 border border-slate-600 rounded px-2 py-1 outline-none">
+                        <option value="polar">Lift / Drag Polar</option>
+                        <option value="pressure">Pressure Distribution (Cp)</option>
+                    </select>
+                </div>
+                <div class="relative h-48 w-full">
+                    <canvas id="aeroChart"></canvas>
+                </div>
+            </div>
+
+            <div id="tables-panel" class="glass-panel overlay-panel">
+                <div class="flex justify-between items-center border-b border-slate-700 pb-2 mb-3">
+                    <h3 class="text-sm font-semibold text-slate-200 uppercase tracking-wider">Numerical Table</h3>
+                    <select id="table-selector" class="bg-slate-800 text-xs text-slate-300 border border-slate-600 rounded px-2 py-1 outline-none">
+                        <option value="unitary">Unitary Method</option>
+                        <option value="ode1">ODE: dy/dx = y</option>
+                        <option value="ode2">ODE: d²y/dx² = −y</option>
+                        <option value="euler">Euler's Method Steps</option>
+                        <option value="pde">PDE: current flow field</option>
+                    </select>
+                </div>
+                <div id="table-caption" class="table-caption"></div>
+                <div id="table-host"></div>
+            </div>
+
+            <div id="settings-panel" class="glass-panel overlay-panel">
+                <h3 class="text-sm font-semibold text-slate-200 border-b border-slate-700 pb-2 mb-4 uppercase tracking-wider">Simulation Parameters</h3>
+                
+                <div class="slider-container">
+                    <label><span>Angle of Attack</span> <span id="val-aoa" class="mono text-blue-400">8°</span></label>
+                    <input type="range" id="sim-aoa" min="-10" max="25" step="0.5" value="8">
+                </div>
+                <div class="slider-container">
+                    <label><span>Freestream Speed</span> <span id="val-speed" class="mono text-blue-400">100 m/s</span></label>
+                    <input type="range" id="sim-speed" min="20" max="300" step="10" value="100">
+                </div>
+                <div class="slider-container">
+                    <label><span>Mesh Density</span> <span id="val-density" class="mono text-blue-400">Medium</span></label>
+                    <input type="range" id="sim-density" min="1000" max="4000" step="500" value="2000">
+                </div>
+            </div>
+
+            <div id="bottom-toolbar" class="glass-panel">
+                <div class="control-group">
+                    <button class="btn" id="btn-outline">1. Outline</button>
+                    <button class="btn" id="btn-points">2. Mesh</button>
+                    <button class="btn" id="btn-flow">3. Simulate</button>
+                </div>
+
+                <div class="toolbar-divider"></div>
+
+                <div class="control-group">
+                    <button class="btn" id="btn-smoke" onclick="toggleSmoke()" title="Colored smoke-rake streaklines, like a wind-tunnel dye test">
+                        💨 Smoke
+                    </button>
+                    <button class="btn" id="btn-tunnel" onclick="toggleTunnel()" title="Cinematic wind-tunnel chamber view">
+                        🌬️ Tunnel
+                    </button>
+                    <button class="btn" id="btn-mesh-overlay" onclick="toggleMeshOverlay()" title="Show or hide the triangular mesh over the live flow">
+                        🔺 Mesh
+                    </button>
+                </div>
+
+                <div class="toolbar-divider"></div>
+                
+                <div class="control-group">
+                    <button class="btn" id="toggle-data" onclick="togglePanel('data-panel', this)">
+                        📊 Data
+                    </button>
+                    <button class="btn" id="toggle-chart" onclick="togglePanel('chart-panel', this)">
+                        📈 Graphs
+                    </button>
+                    <button class="btn" id="toggle-tables" onclick="togglePanel('tables-panel', this)">
+                        🔢 Tables
+                    </button>
+                    <button class="btn" id="toggle-settings" onclick="togglePanel('settings-panel', this)">
+                        ⚙️ Set
+                    </button>
+                </div>
+            </div>
+
+        </main>
+    </section>
+
+    <script>
+        // Configuration
+        const config = {
+            aoa: 8,           // Angle of Attack (degrees)
+            speed: 100,       // Freestream velocity m/s
+            density: 2000,    // Number of mesh points
+            c_l: 0,
+            c_d: 0,
+            simState: 0,      // 0:Empty, 1:Outline, 2:Mesh, 3:Flow
+            smokeMode: false, // Colored smoke-rake streaklines (wind-tunnel dye test look)
+            tunnelMode: false,// Cinematic wind-tunnel chamber view
+            meshOverlay: false // Whether the triangulated mesh is drawn on top of the live flow
+        };
+
+        // Three.js Globals
+        let scene, camera, renderer, controls;
+        let composer, bloomPass, filmPass;
+        let lightShaftGroup;
+        let wingGroup, pointCloud, meshGroup, airflowGroup, smokeGroup, tunnelGroup;
+        let wingPoints2D = [];
+        let wingShape;
+        let interiorPoints = [];
+        let flowParticles = [];
+        let flowGlowPoints;
+        let smokeParticles = [];
+        let baseFogDensity = 0.015;
+        let baseFogColor = 0x000000;
+        let tunnelFogColor = 0x7c8ba1;   // hazy daylight-grey, like smoke lit inside a real test section
+        let baseDustColor = 0x9fb4cc;
+        let tunnelDustColor = 0xe2e8f0;
+        let tunnelLights = [];
+        let smokeSpriteTexture;
+        let animationId;
+
+        // A soft, slightly irregular cloud-puff sprite (generated once on a canvas) used to
+        // render smoke as hazy, volumetric puffs instead of thin neon lines or perfectly
+        // circular dots — closer to how dye/smoke actually billows through a real wind tunnel.
+        // Built from several overlapping off-center gradients rather than one perfect circle,
+        // so each particle reads as an irregular wisp rather than a uniform ball.
+        function buildSmokeSprite() {
+            const size = 128;
+            const c = document.createElement('canvas');
+            c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            const cx = size / 2, cy = size / 2;
+
+            const lobes = [
+                { dx: 0, dy: 0, r: 0.5, a: 0.85 },
+                { dx: -0.16, dy: -0.1, r: 0.34, a: 0.55 },
+                { dx: 0.18, dy: 0.08, r: 0.3, a: 0.5 },
+                { dx: 0.05, dy: 0.2, r: 0.26, a: 0.45 },
+                { dx: -0.12, dy: 0.16, r: 0.24, a: 0.4 }
+            ];
+            lobes.forEach(l => {
+                const lx = cx + l.dx * size, ly = cy + l.dy * size, lr = l.r * size;
+                const grad = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr);
+                grad.addColorStop(0, `rgba(255,255,255,${l.a})`);
+                grad.addColorStop(0.5, `rgba(255,255,255,${l.a * 0.4})`);
+                grad.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, size, size);
+            });
+            smokeSpriteTexture = new THREE.CanvasTexture(c);
+        }
+
+        // Chart.js Global
+        let aeroChart;
+        let currentChartType = 'polar';
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x000000);
+            scene.fog = new THREE.FogExp2(0x000000, 0.015);
+
+            camera = new THREE.PerspectiveCamera(45, rect.width / rect.height, 0.1, 1000);
+            camera.position.set(15, 8, 20);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(rect.width, rect.height);
+            // Cap the pixel ratio — bloom/composited passes cost roughly double the raw
+            // render, so an uncapped 3x retina ratio would tank frame rate for no visible gain.
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.05;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxDistance = 60;
+
+            // Cinematic idle drift: if the person hasn't touched the view in a few seconds,
+            // slowly orbit on its own — like a product-shot turntable — rather than sitting
+            // dead still. Any drag/zoom/tap immediately hands control back and resets the timer.
+            controls.autoRotate = false;
+            controls.autoRotateSpeed = 0.35;
+            let idleTimer = null;
+            const wakeControls = () => {
+                controls.autoRotate = false;
+                clearTimeout(idleTimer);
+                idleTimer = setTimeout(() => { controls.autoRotate = true; }, 4500);
+            };
+            controls.addEventListener('start', wakeControls);
+            idleTimer = setTimeout(() => { controls.autoRotate = true; }, 4500);
+
+            // A small procedural "studio" environment (soft sky gradient + two bright panel
+            // lights), baked into a PMREM. Physical materials (the wing's clearcoat paint, the
+            // metal sting, the glass duct walls) pick this up automatically via scene.environment,
+            // so they show real reflected highlights instead of the flat, mirror-less look a
+            // plain directional-light rig gives PBR surfaces.
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            pmremGenerator.compileEquirectangularShader();
+            const envScene = buildEnvironmentScene();
+            const envRT = pmremGenerator.fromScene(envScene, 0.035);
+            scene.environment = envRT.texture;
+            pmremGenerator.dispose();
+            
+            // Lighting — a small three/four-point rig instead of one flat ambient wash, so the
+            // wing's surface reads with real form: a sky/ground hemisphere for soft ambient
+            // occlusion-like fill, a shadow-casting key light, a cool fill from the opposite
+            // side, and a faint warm rim light to separate the model from the background.
+            const hemiLight = new THREE.HemisphereLight(0x9fc7ff, 0x0a1220, 0.55);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfff4e0, 1.15);
+            dirLight.position.set(10, 22, 12);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.set(2048, 2048);
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 70;
+            dirLight.shadow.camera.left = -26;
+            dirLight.shadow.camera.right = 26;
+            dirLight.shadow.camera.top = 20;
+            dirLight.shadow.camera.bottom = -20;
+            dirLight.shadow.bias = -0.0015;
+            dirLight.shadow.radius = 3;
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+            fillLight.position.set(-14, 4, -12);
+            scene.add(fillLight);
+
+            const rimLight = new THREE.DirectionalLight(0xffb37a, 0.35);
+            rimLight.position.set(-6, 6, 16);
+            scene.add(rimLight);
+
+            // Floor: a matte, shadow-catching plane beneath the wing so the model feels grounded
+            // and lit rather than floating in a void, replacing the bare wireframe grid alone.
+            // A faint clearcoat picks up the environment's soft glow at grazing angles, the way
+            // a sealed hangar floor gives back a dim reflection rather than reading as pure matte.
+            const floorMat = new THREE.MeshPhysicalMaterial({
+                color: 0x0b1220, roughness: 0.85, metalness: 0.1,
+                clearcoat: 0.25, clearcoatRoughness: 0.6, envMapIntensity: 0.6
+            });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -8.02;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Grid
+            const gridHelper = new THREE.GridHelper(100, 50, 0x1e293b, 0x0f172a);
+            gridHelper.position.y = -8;
+            scene.add(gridHelper);
+
+            // Groups
+            wingGroup = new THREE.Group();
+            pointCloud = new THREE.Group();
+            meshGroup = new THREE.Group();
+            airflowGroup = new THREE.Group();
+            smokeGroup = new THREE.Group();
+            tunnelGroup = new THREE.Group();
+            
+            scene.add(wingGroup);
+            scene.add(pointCloud);
+            scene.add(meshGroup);
+            scene.add(airflowGroup);
+            scene.add(smokeGroup);
+            scene.add(tunnelGroup);
+            baseFogDensity = scene.fog.density;
+
+            buildSmokeSprite();
+            buildAmbientDust();
+            buildLightShafts(dirLight);
+            buildSunGlow(dirLight);
+            setupComposer(rect.width, rect.height);
+
+            // Handle Resizing smoothly for flexbox/fullscreen
+            const resizeObserver = new ResizeObserver(entries => {
+                for (let entry of entries) {
+                    const w = entry.contentRect.width;
+                    const h = entry.contentRect.height;
+                    renderer.setSize(w, h);
+                    camera.aspect = w / h;
+                    camera.updateProjectionMatrix();
+                    if (composer) {
+                        composer.setSize(w, h);
+                        composer.passes.forEach(p => { if (p.setSize) p.setSize(w, h); });
+                    }
+                }
+            });
+            resizeObserver.observe(container);
+
+            generateWingProfile();
+            animate();
+        }
+
+        // A soft glow + a couple of small "ghost" halos along the camera→light axis, positioned
+        // out at the far side of the key light's direction. Faded in by dot-product against the
+        // camera's view direction each frame (see animate()), so it brightens like a real lens
+        // catching the sun only when actually looking toward the light — cheap, no extra
+        // dependency, but reads as a genuine camera artifact rather than a static decal.
+        let sunGlowSprite, sunGlowDir;
+        function buildSunGlow(dirLight) {
+            sunGlowDir = dirLight.position.clone().normalize();
+            const farPoint = sunGlowDir.clone().multiplyScalar(90);
+
+            const glowMat = new THREE.SpriteMaterial({
+                map: smokeSpriteTexture, color: 0xfff2d0, transparent: true, opacity: 0,
+                blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false
+            });
+            sunGlowSprite = new THREE.Sprite(glowMat);
+            sunGlowSprite.position.copy(farPoint);
+            sunGlowSprite.scale.set(16, 16, 1);
+            sunGlowSprite.renderOrder = 999;
+            scene.add(sunGlowSprite);
+        }
+
+        // A small offscreen scene used only to bake a PMREM environment map: a soft vertical
+        // sky gradient (cool overhead light fading to a dim floor bounce) plus two bright
+        // rectangular "softbox" panels, echoing a photography/product-shot lighting setup.
+        // This is what gives the clearcoat wing paint and the tunnel's glass/metal real
+        // specular highlights instead of flat, unlit-looking PBR surfaces.
+        function buildEnvironmentScene() {
+            const envScene = new THREE.Scene();
+
+            const skyGeo = new THREE.SphereGeometry(50, 24, 16);
+            const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true });
+            const skyPos = skyGeo.attributes.position;
+            const skyColors = new Float32Array(skyPos.count * 3);
+            const top = new THREE.Color(0x3a5578), horizon = new THREE.Color(0x0f1a2b), bottom = new THREE.Color(0x05070c);
+            for (let i = 0; i < skyPos.count; i++) {
+                const y = skyPos.getY(i) / 50; // -1..1
+                const c = y > 0 ? horizon.clone().lerp(top, Math.min(1, y * 1.4)) : horizon.clone().lerp(bottom, Math.min(1, -y * 1.4));
+                skyColors[i*3] = c.r; skyColors[i*3+1] = c.g; skyColors[i*3+2] = c.b;
+            }
+            skyGeo.setAttribute('color', new THREE.BufferAttribute(skyColors, 3));
+            envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+            const panelMat = new THREE.MeshBasicMaterial({ color: 0xfff8ec });
+            const panel1 = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), panelMat);
+            panel1.position.set(20, 18, 10);
+            panel1.lookAt(0, 0, 0);
+            envScene.add(panel1);
+
+            const panel2Mat = new THREE.MeshBasicMaterial({ color: 0xbfe3ff });
+            const panel2 = new THREE.Mesh(new THREE.PlaneGeometry(18, 10), panel2Mat);
+            panel2.position.set(-18, 8, -14);
+            panel2.lookAt(0, 0, 0);
+            envScene.add(panel2);
+
+            return envScene;
+        }
+
+        // Faint visible light shafts along the key light's direction — cheap, sprite-based
+        // "god rays" that sell the idea of a single strong light source cutting through the
+        // hazy air, the way real dusty hangar/tunnel light looks in photographs.
+        function buildLightShafts(dirLight) {
+            lightShaftGroup = new THREE.Group();
+            const dir = dirLight.position.clone().normalize();
+            const count = 5;
+            const shaftMat = new THREE.SpriteMaterial({
+                map: smokeSpriteTexture, color: 0xfff4d6, transparent: true, opacity: 0.05,
+                blending: THREE.AdditiveBlending, depthWrite: false
+            });
+            for (let i = 0; i < count; i++) {
+                const sprite = new THREE.Sprite(shaftMat.clone());
+                const along = 10 + i * 6;
+                const spread = (Math.random() - 0.5) * 10;
+                sprite.position.copy(dir.clone().multiplyScalar(along)).add(new THREE.Vector3(spread, 0, (Math.random() - 0.5) * 10));
+                const s = 14 + Math.random() * 10;
+                sprite.scale.set(s * 0.35, s * 1.8, 1);
+                sprite.lookAt(sprite.position.clone().add(dir));
+                lightShaftGroup.add(sprite);
+            }
+            scene.add(lightShaftGroup);
+        }
+
+        // Post-processing: subtle bloom on the brightest highlights/reflections (the key light's
+        // specular on the wing, the emissive dust/smoke sprites), plus a light vignette + film
+        // grain pass so the final frame reads as a graded shot rather than a raw viewport render.
+        function setupComposer(w, h) {
+            composer = new THREE.EffectComposer(renderer);
+
+            // Ambient occlusion for contact realism (the wing settling into its own shadow
+            // where it meets the floor, mesh triangles darkening where they overlap) — falls
+            // back to a plain render pass if the SSAO scripts didn't load for any reason, so a
+            // flaky CDN never breaks the whole scene.
+            if (typeof THREE.SSAOPass === 'function') {
+                const ssaoPass = new THREE.SSAOPass(scene, camera, w, h);
+                ssaoPass.kernelRadius = 6;
+                ssaoPass.minDistance = 0.002;
+                ssaoPass.maxDistance = 0.15;
+                ssaoPass.output = THREE.SSAOPass.OUTPUT.Default;
+                composer.addPass(ssaoPass);
+            } else {
+                composer.addPass(new THREE.RenderPass(scene, camera));
+            }
+
+            bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.4, 0.86);
+            composer.addPass(bloomPass);
+
+            const vignetteGrainShader = {
+                uniforms: { tDiffuse: { value: null }, time: { value: 0 } },
+                vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+                fragmentShader: `
+                    uniform sampler2D tDiffuse;
+                    uniform float time;
+                    varying vec2 vUv;
+                    float grain(vec2 uv, float t) {
+                        return fract(sin(dot(uv * t, vec2(12.9898, 78.233))) * 43758.5453);
+                    }
+                    void main() {
+                        vec2 centered = vUv - 0.5;
+                        float vig = 1.0 - smoothstep(0.35, 0.92, length(centered));
+                        // Very subtle chromatic aberration: sample R/B slightly offset outward
+                        // from center, stronger toward the frame edges, like a real lens.
+                        float aberr = length(centered) * 0.004;
+                        vec2 dir = normalize(centered + 1e-5);
+                        float r = texture2D(tDiffuse, vUv + dir * aberr).r;
+                        float g = texture2D(tDiffuse, vUv).g;
+                        float b = texture2D(tDiffuse, vUv - dir * aberr).b;
+                        vec3 color = vec3(r, g, b);
+                        color *= mix(0.72, 1.0, vig);
+                        float gr = (grain(vUv, mod(time, 100.0)) - 0.5) * 0.025;
+                        color += gr;
+                        gl_FragColor = vec4(color, 1.0);
+                    }
+                `
+            };
+            filmPass = new THREE.ShaderPass(vignetteGrainShader);
+            filmPass.renderToScreen = true;
+            composer.addPass(filmPass);
+        }
+
+        // Fine, slow-drifting dust motes suspended in the fog — always present, at any step,
+        // for that faint "sunlit dusty air" haze rather than an empty black void.
+        let dustPoints;
+        function buildAmbientDust() {
+            const count = 600;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                positions[i*3] = (Math.random() - 0.5) * 60;
+                positions[i*3+1] = (Math.random() - 0.5) * 26;
+                positions[i*3+2] = (Math.random() - 0.5) * 30;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: baseDustColor, size: 0.11, map: smokeSpriteTexture, transparent: true, opacity: 0.4,
+                sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false
+            });
+            dustPoints = new THREE.Points(geo, mat);
+            scene.add(dustPoints);
+        }
+
+        // Calculate physics data based on thin airfoil theory & empirical drag polars
+        function updatePhysicsCalculations() {
+            const alphaRad = config.aoa * Math.PI / 180;
+            
+            // 1. Lift Coefficient: C_L = 2*pi*alpha (idealized thin airfoil)
+            // Added stall modeling (drops off after ~15 deg)
+            let cl = 2 * Math.PI * alphaRad;
+            if (config.aoa > 15) {
+                cl *= Math.exp(-0.2 * (config.aoa - 15)); // Post-stall drop
+            } else if (config.aoa < -10) {
+                cl *= Math.exp(0.2 * (config.aoa + 10));
+            }
+            
+            // 2. Drag Coefficient: C_D = C_D0 + (C_L^2)/(pi*e*AR)
+            const cd0 = 0.02; // Parasitic drag
+            const e = 0.85;   // Oswald efficiency
+            const AR = 6;     // Aspect ratio
+            const cd = cd0 + (cl * cl) / (Math.PI * e * AR);
+
+            config.c_l = cl;
+            config.c_d = cd;
+
+            // 3. Reynolds Number: Re = V*c/nu (chord ~2m, nu(air, 15C) ~ 1.5e-5 m^2/s)
+            const chordM = 2.0;
+            const nu = 1.5e-5;
+            const re = (config.speed * chordM) / nu;
+            config.re = re;
+
+            // 4. Boundary layer state, driven by the same stall model as C_L
+            let stallState = 'attached';
+            if (config.aoa > 15 || config.aoa < -10) stallState = 'stalled';
+            else if (config.aoa > 11 || config.aoa < -7) stallState = 'approaching';
+            config.stallState = stallState;
+
+            // Update UI Table
+            document.getElementById('dat-vel').innerText = config.speed.toFixed(1) + " m/s";
+            document.getElementById('dat-aoa').innerText = config.aoa.toFixed(2) + "°";
+            document.getElementById('dat-cl').innerText = cl.toFixed(4);
+            document.getElementById('dat-cd').innerText = cd.toFixed(4);
+            document.getElementById('dat-ld').innerText = (cd !== 0 ? (cl/cd).toFixed(2) : "0.00");
+            document.getElementById('dat-re').innerText = re >= 1e6 ? (re/1e6).toFixed(2) + " × 10⁶" : Math.round(re).toLocaleString();
+
+            const stallEl = document.getElementById('dat-stall');
+            stallEl.classList.remove('stall-ok', 'stall-warn', 'stall-bad');
+            if (stallState === 'attached') { stallEl.textContent = 'Attached'; stallEl.classList.add('stall-ok'); }
+            else if (stallState === 'approaching') { stallEl.textContent = 'Approaching Stall'; stallEl.classList.add('stall-warn'); }
+            else { stallEl.textContent = 'Separated / Stalled'; stallEl.classList.add('stall-bad'); }
+
+            updateChartData();
+        }
+
+        function initCharts() {
+            const ctx = document.getElementById('aeroChart').getContext('2d');
+            
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.font.family = "'Inter', sans-serif";
+
+            aeroChart = new Chart(ctx, {
+                type: 'line',
+                data: getPolarData(),
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 400 },
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { grid: { color: 'rgba(255,255,255,0.05)' }, title: {display: true, text: 'AoA (deg)'} },
+                        y: { grid: { color: 'rgba(255,255,255,0.1)' } }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#cbd5e1', boxWidth: 12 } }
+                    }
+                }
+            });
+
+            document.getElementById('chart-selector').addEventListener('change', (e) => {
+                currentChartType = e.target.value;
+                updateChartData();
+            });
+            
+            updatePhysicsCalculations();
+        }
+
+        function getPolarData() {
+            const labels = [];
+            const clData = [];
+            const cdData = [];
+            
+            for(let a = -10; a <= 20; a+=2) {
+                labels.push(a);
+                let l = 2 * Math.PI * (a * Math.PI/180);
+                if (a > 15) l *= Math.exp(-0.2 * (a - 15));
+                clData.push(l);
+                cdData.push(0.02 + (l*l)/(Math.PI*0.85*6));
+            }
+
+            return {
+                labels: labels,
+                datasets: [
+                    { label: 'Lift (C_L)', data: clData, borderColor: '#10b981', tension: 0.4, yAxisID: 'y' },
+                    { label: 'Drag (C_D) x10', data: cdData.map(d=>d*10), borderColor: '#f43f5e', tension: 0.4, yAxisID: 'y' }
+                ]
+            };
+        }
+
+        // Shared Cp(x/c) approximations so the chart and the 3D wing surface agree
+        function cpUpper(xc, alpha) {
+            let cu = -1 * (1 - Math.sqrt(xc)) * (1 + 2*alpha*10) - 0.2;
+            if (xc < 0.05) cu += (0.05 - xc) * 20; // stagnation zone correction
+            return cu;
+        }
+        function cpLower(xc, alpha) {
+            let cl = (1 - xc) * (alpha * 5) + 0.1;
+            if (xc < 0.05) cl += (0.05 - xc) * 10;
+            return cl;
+        }
+
+        function getPressureData() {
+            // Simulated Pressure distribution (Cp) over chord length (x/c)
+            const labels = [];
+            const upperCp = [];
+            const lowerCp = [];
+            const alpha = config.aoa * Math.PI / 180;
+            
+            for(let i=0; i<=100; i+=5) {
+                const xc = i/100;
+                labels.push(xc.toFixed(2));
+                upperCp.push(cpUpper(xc, alpha));
+                lowerCp.push(cpLower(xc, alpha));
+            }
+
+            return {
+                labels: labels,
+                datasets: [
+                    { label: 'Upper Surface Cp', data: upperCp, borderColor: '#38bdf8', tension: 0.3 },
+                    { label: 'Lower Surface Cp', data: lowerCp, borderColor: '#fbbf24', tension: 0.3 }
+                ]
+            };
+        }
+
+        function updateChartData() {
+            if(!aeroChart) return;
+            
+            if(currentChartType === 'polar') {
+                aeroChart.data = getPolarData();
+                aeroChart.options.scales.y.reverse = false;
+                aeroChart.options.scales.x.title.text = 'Angle of Attack (deg)';
+            } else {
+                aeroChart.data = getPressureData();
+                aeroChart.options.scales.y.reverse = true; // Conventional to plot Cp reversed
+                aeroChart.options.scales.x.title.text = 'Chord Fraction (x/c)';
+            }
+            
+            // Add vertical line annotation for current AoA if in polar mode
+            aeroChart.update();
+        }
+
+        // ============================================================
+        // NUMERICAL TABLES — each option below is a literal, live table
+        // for one sentence/idea in the article: the unitary method, the
+        // two-column ODE table, Euler's step-by-step build-up, and the
+        // many-row many-column PDE table sampled straight from the
+        // current flow field.
+        // ============================================================
+        let currentTableType = 'unitary';
+
+        function renderTable(rows, headers) {
+            let html = '<table class="numeric-table"><thead><tr>';
+            headers.forEach(h => html += `<th>${h}</th>`);
+            html += '</tr></thead><tbody>';
+            rows.forEach(r => {
+                html += '<tr>' + r.map(v => `<td>${v}</td>`).join('') + '</tr>';
+            });
+            html += '</tbody></table>';
+            return html;
+        }
+
+        function getUnitaryTable() {
+            document.getElementById('table-caption').innerText =
+                '"5 kg costs 30 rupees; what is the cost for 8 kg?" — one quantity fixed in proportion to another.';
+            const rate = 30 / 5;
+            const weights = [1, 2, 3, 5, 8, 10, 13];
+            const rows = weights.map(w => [w.toFixed(0) + ' kg', '₹' + (rate * w).toFixed(2)]);
+            return renderTable(rows, ['Weight', 'Cost']);
+        }
+
+        function getOde1Table() {
+            document.getElementById('table-caption').innerText =
+                'dy/dx = y — "the derivative of a function is the function itself." Two columns, uncountably many rows: this is an ordinary differential equation.';
+            const rows = [];
+            for (let i = 0; i <= 12; i++) {
+                const x = i * 0.5;
+                rows.push([x.toFixed(2), Math.exp(x).toFixed(5)]);
+            }
+            return renderTable(rows, ['x', 'y = eˣ']);
+        }
+
+        function getOde2Table() {
+            document.getElementById('table-caption').innerText =
+                'd²y/dx² = −y — the second-derivative rule that generates the sine and cosine functions instead of the exponential.';
+            const rows = [];
+            for (let i = 0; i <= 12; i++) {
+                const x = i * (Math.PI / 6);
+                rows.push([x.toFixed(3), Math.sin(x).toFixed(5), Math.cos(x).toFixed(5)]);
+            }
+            return renderTable(rows, ['x (rad)', 'y = sin x', "y' = cos x"]);
+        }
+
+        function getEulerTable() {
+            document.getElementById('table-caption').innerText =
+                'Euler\'s method: y_{n+1} = y_n + h·f(x_n, y_n) — the unitary-method step, repeated, building up an unknown function.';
+            const h = 0.25;
+            let y = 1; // y(0) = 1, approximating y' = y
+            const rows = [];
+            for (let n = 0; n <= 12; n++) {
+                const x = n * h;
+                const exact = Math.exp(x);
+                rows.push([n, x.toFixed(2), y.toFixed(5), exact.toFixed(5), Math.abs(exact - y).toFixed(5)]);
+                y = y + h * y;
+            }
+            return renderTable(rows, ['n', 'xₙ', 'yₙ (Euler)', 'exact eˣ', 'error']);
+        }
+
+        function getPdeTable() {
+            document.getElementById('table-caption').innerText =
+                'Sampled from the live velocity field u = f(x, y, z, t) around the wing — many rows AND many columns, which is why it is simulated rather than graphed.';
+
+            const t = (performance.now() * 0.001).toFixed(2);
+            let samples = [];
+
+            // Prefer live particle positions if the wind tunnel has been run; otherwise
+            // sample a small evenly-spaced grid around the wing so the table is never empty.
+            if (flowParticles && flowParticles.length > 0) {
+                const step = Math.max(1, Math.floor(flowParticles.length / 10));
+                for (let i = 0; i < flowParticles.length && samples.length < 10; i += step) {
+                    samples.push(flowParticles[i].head.clone());
+                }
+            } else {
+                for (let i = 0; i < 10; i++) {
+                    samples.push(new THREE.Vector3(-10 + i * 2.2, -4 + (i % 3) * 3, -2 + (i % 4) * 1.3));
+                }
+            }
+
+            const rows = samples.map(p => {
+                const v = getVelocity(p);
+                const speed = v.length();
+                return [p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), t, speed.toFixed(3)];
+            });
+
+            return renderTable(rows, ['x', 'y', 'z', 't', 'u = |V|']);
+        }
+
+        function updateTableData() {
+            const host = document.getElementById('table-host');
+            if (!host) return;
+            if (currentTableType === 'unitary') host.innerHTML = getUnitaryTable();
+            else if (currentTableType === 'ode1') host.innerHTML = getOde1Table();
+            else if (currentTableType === 'ode2') host.innerHTML = getOde2Table();
+            else if (currentTableType === 'euler') host.innerHTML = getEulerTable();
+            else host.innerHTML = getPdeTable();
+        }
+
+        function generateWingProfile() {
+            wingPoints2D.length = 0;
+            const numPts = 100;
+            const chord = 8;
+            
+            // NACA 0012 Airfoil
+            for (let i = 0; i <= numPts; i++) {
+                const t = i / numPts;
+                const x = -chord/2 + chord * t; 
+                const thickness = 1.2 * (0.2969 * Math.sqrt(t) - 0.1260 * t - 0.3516 * Math.pow(t, 2) + 0.2843 * Math.pow(t, 3) - 0.1015 * Math.pow(t, 4));
+                wingPoints2D.push(new THREE.Vector2(x, thickness * chord));
+            }
+            for (let i = numPts - 1; i >= 0; i--) {
+                const t = i / numPts;
+                const x = -chord/2 + chord * t;
+                const thickness = 0.8 * (0.2969 * Math.sqrt(t) - 0.1260 * t - 0.3516 * Math.pow(t, 2) + 0.2843 * Math.pow(t, 3) - 0.1015 * Math.pow(t, 4));
+                wingPoints2D.push(new THREE.Vector2(x, -thickness * chord));
+            }
+            wingShape = new THREE.Shape(wingPoints2D);
+        }
+
+        // Bowyer-Watson Delaunay triangulation over a 2D point set.
+        // This is the actual geometric algorithm the article describes: partition the
+        // domain around the wing into triangles for a piecewise-linear flow approximation.
+        function delaunayTriangulate(points) {
+            const EPS = 1e-9;
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            points.forEach(p => {
+                if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+                if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+            });
+            const dmax = Math.max(maxX - minX, maxY - minY) || 1;
+            const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
+
+            const pts = points.slice();
+            const iA = pts.length; pts.push({ x: midX - 20 * dmax, y: midY - dmax });
+            const iB = pts.length; pts.push({ x: midX, y: midY + 20 * dmax });
+            const iC = pts.length; pts.push({ x: midX + 20 * dmax, y: midY - dmax });
+
+            let triangles = [[iA, iB, iC]];
+
+            function circumcircle(i, j, k) {
+                const p1 = pts[i], p2 = pts[j], p3 = pts[k];
+                const d = 2 * (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y));
+                if (Math.abs(d) < EPS) return null;
+                const p1s = p1.x * p1.x + p1.y * p1.y, p2s = p2.x * p2.x + p2.y * p2.y, p3s = p3.x * p3.x + p3.y * p3.y;
+                const ux = (p1s * (p2.y - p3.y) + p2s * (p3.y - p1.y) + p3s * (p1.y - p2.y)) / d;
+                const uy = (p1s * (p3.x - p2.x) + p2s * (p1.x - p3.x) + p3s * (p2.x - p1.x)) / d;
+                const r2 = (p1.x - ux) ** 2 + (p1.y - uy) ** 2;
+                return { x: ux, y: uy, r2 };
+            }
+
+            const edgeKey = (a, b) => a < b ? a + '_' + b : b + '_' + a;
+
+            for (let pi = 0; pi < points.length; pi++) {
+                const p = pts[pi];
+                const bad = [];
+                for (const tri of triangles) {
+                    const cc = circumcircle(tri[0], tri[1], tri[2]);
+                    if (!cc) continue;
+                    const dx = p.x - cc.x, dy = p.y - cc.y;
+                    if (dx * dx + dy * dy <= cc.r2 + EPS) bad.push(tri);
+                }
+                const edgeCount = new Map();
+                for (const tri of bad) {
+                    [[tri[0],tri[1]],[tri[1],tri[2]],[tri[2],tri[0]]].forEach(e => {
+                        const k = edgeKey(e[0], e[1]);
+                        edgeCount.set(k, (edgeCount.get(k) || 0) + 1);
+                    });
+                }
+                triangles = triangles.filter(t => !bad.includes(t));
+                for (const tri of bad) {
+                    [[tri[0],tri[1]],[tri[1],tri[2]],[tri[2],tri[0]]].forEach(e => {
+                        if (edgeCount.get(edgeKey(e[0], e[1])) === 1) triangles.push([e[0], e[1], pi]);
+                    });
+                }
+            }
+
+            triangles = triangles.filter(t => t.every(idx => idx < points.length));
+            return triangles;
+        }
+
+        function clearScene() {
+            document.getElementById('legend-panel').classList.remove('visible');
+            while(wingGroup.children.length > 0) wingGroup.remove(wingGroup.children[0]);
+            while(meshGroup.children.length > 0) meshGroup.remove(meshGroup.children[0]);
+            while(airflowGroup.children.length > 0) airflowGroup.remove(airflowGroup.children[0]);
+            while(smokeGroup.children.length > 0) smokeGroup.remove(smokeGroup.children[0]);
+            smokeParticles.length = 0;
+            config.smokeMode = false;
+            document.getElementById('btn-smoke').classList.remove('smoke-active');
+            config.meshOverlay = false;
+            document.getElementById('btn-mesh-overlay').classList.remove('mesh-active');
+            config.simState = 0;
+        }
+
+        // Map a Cp value to a diverging blue (suction / low pressure) -> red (stagnation / high pressure) color
+        function cpToColor(cp) {
+            // Typical Cp range for this model runs roughly -3 (suction peak) to +1.2 (stagnation)
+            const t = Math.min(1, Math.max(0, (cp + 3) / 4.2));
+            const hue = 0.62 - t * 0.62; // 0.62=blue -> 0=red
+            return new THREE.Color().setHSL(hue, 0.85, 0.5);
+        }
+
+        function renderOutline() {
+            clearScene();
+            config.simState = 1;
+            updateButtons('btn-outline');
+
+            const extrudeSettings = { depth: 10, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 3, curveSegments: 24 };
+            const geometry = new THREE.ExtrudeGeometry(wingShape, extrudeSettings);
+            geometry.center();
+
+            // Shade the surface by its aerodynamic pressure coefficient (Cp) before rotating to AoA,
+            // since Cp is defined relative to the airfoil chord, not the freestream direction.
+            geometry.computeBoundingBox();
+            const bb = geometry.boundingBox;
+            const chordSpan = Math.max(0.001, bb.max.x - bb.min.x);
+            const alpha = config.aoa * Math.PI / 180;
+
+            const posAttr = geometry.attributes.position;
+            const colors = new Float32Array(posAttr.count * 3);
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const y = posAttr.getY(i);
+                const xc = Math.min(1, Math.max(0, (x - bb.min.x) / chordSpan));
+                const cp = y >= 0 ? cpUpper(xc, alpha) : cpLower(xc, alpha);
+                const c = cpToColor(cp);
+                colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
+            }
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.rotateZ(-config.aoa * Math.PI / 180);
+
+            const material = new THREE.MeshPhysicalMaterial({
+                vertexColors: true, roughness: 0.38, metalness: 0.35,
+                clearcoat: 0.55, clearcoatRoughness: 0.22, reflectivity: 0.5,
+                envMapIntensity: 1.3,
+                polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+            });
+            // Procedural panel-line + rivet normal map and a grunge roughness map, so the paint
+            // isn't a perfectly smooth clearcoat sheet — real aircraft skin has seams, fasteners
+            // and slightly uneven wear that catch the light unevenly.
+            if (!wingNormalMap) buildWingSurfaceTextures();
+            material.normalMap = wingNormalMap;
+            material.normalScale = new THREE.Vector2(0.5, 0.5);
+            material.roughnessMap = wingRoughnessMap;
+            material.clearcoatNormalMap = wingNormalMap;
+            material.clearcoatNormalScale = new THREE.Vector2(0.25, 0.25);
+
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            
+            const edges = new THREE.EdgesGeometry(geometry);
+            const wireframe = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8, opacity: 0.25, transparent: true }));
+            
+            wingGroup.add(mesh);
+            wingGroup.add(wireframe);
+        }
+
+        // Built once and cached: a tileable panel-line + rivet normal map, and a matching
+        // grunge roughness map. Baked on canvas rather than loaded from a file, so the whole
+        // article stays a single, self-contained HTML page.
+        let wingNormalMap, wingRoughnessMap;
+        function buildWingSurfaceTextures() {
+            const size = 256;
+
+            // --- Normal map: flat base (pointing straight out), with a grid of shallow
+            // panel-line grooves and small raised rivets stamped on top. ---
+            const nc = document.createElement('canvas');
+            nc.width = size; nc.height = size;
+            const nctx = nc.getContext('2d');
+            nctx.fillStyle = 'rgb(128,128,255)';
+            nctx.fillRect(0, 0, size, size);
+
+            // Panel seams: a thin dark→light pair of lines (reads as a shallow groove) every
+            // ~64px, both horizontally and vertically.
+            const seamStep = 64;
+            for (let x = 0; x <= size; x += seamStep) {
+                const g = nctx.createLinearGradient(x - 3, 0, x + 3, 0);
+                g.addColorStop(0, 'rgb(96,128,220)'); g.addColorStop(0.5, 'rgb(150,150,255)'); g.addColorStop(1, 'rgb(160,96,220)');
+                nctx.fillStyle = g;
+                nctx.fillRect(x - 3, 0, 6, size);
+            }
+            for (let y = 0; y <= size; y += seamStep) {
+                const g = nctx.createLinearGradient(0, y - 3, 0, y + 3);
+                g.addColorStop(0, 'rgb(128,96,220)'); g.addColorStop(0.5, 'rgb(150,150,255)'); g.addColorStop(1, 'rgb(128,160,220)');
+                nctx.fillStyle = g;
+                nctx.fillRect(0, y - 3, size, 6);
+            }
+            // Rivets: tiny raised bumps along the seams, shaded light-top / dark-bottom to fake
+            // a small dome under a fixed overhead light.
+            for (let x = seamStep / 2; x < size; x += seamStep) {
+                for (let y = 8; y < size; y += 20) {
+                    const grad = nctx.createRadialGradient(x - 0.6, y - 0.6, 0, x, y, 2.4);
+                    grad.addColorStop(0, 'rgb(180,180,255)');
+                    grad.addColorStop(0.6, 'rgb(128,128,255)');
+                    grad.addColorStop(1, 'rgb(90,90,220)');
+                    nctx.fillStyle = grad;
+                    nctx.beginPath(); nctx.arc(x, y, 2.4, 0, Math.PI * 2); nctx.fill();
+                }
+            }
+            wingNormalMap = new THREE.CanvasTexture(nc);
+            wingNormalMap.wrapS = wingNormalMap.wrapT = THREE.RepeatWrapping;
+            wingNormalMap.repeat.set(3, 1.5);
+
+            // --- Roughness map: soft blotchy grayscale noise, so the clearcoat isn't perfectly
+            // uniform — subtle wear/polish variation across the surface. ---
+            const rc = document.createElement('canvas');
+            rc.width = size; rc.height = size;
+            const rctx = rc.getContext('2d');
+            rctx.fillStyle = 'rgb(150,150,150)';
+            rctx.fillRect(0, 0, size, size);
+            for (let i = 0; i < 220; i++) {
+                const x = Math.random() * size, y = Math.random() * size, r = 6 + Math.random() * 26;
+                const v = 110 + Math.random() * 90;
+                const grad = rctx.createRadialGradient(x, y, 0, x, y, r);
+                grad.addColorStop(0, `rgba(${v},${v},${v},0.5)`);
+                grad.addColorStop(1, 'rgba(150,150,150,0)');
+                rctx.fillStyle = grad;
+                rctx.beginPath(); rctx.arc(x, y, r, 0, Math.PI * 2); rctx.fill();
+            }
+            wingRoughnessMap = new THREE.CanvasTexture(rc);
+            wingRoughnessMap.wrapS = wingRoughnessMap.wrapT = THREE.RepeatWrapping;
+            wingRoughnessMap.repeat.set(3, 1.5);
+        }
+
+        function renderMesh() {
+            if(config.simState < 1) renderOutline();
+            config.simState = 2;
+            updateButtons('btn-points');
+            
+            while(meshGroup.children.length > 0) meshGroup.remove(meshGroup.children[0]);
+            while(airflowGroup.children.length > 0) airflowGroup.remove(airflowGroup.children[0]);
+            while(smokeGroup.children.length > 0) smokeGroup.remove(smokeGroup.children[0]);
+            flowParticles.length = 0;
+            smokeParticles.length = 0;
+            config.smokeMode = false;
+            document.getElementById('btn-smoke').classList.remove('smoke-active');
+            document.getElementById('legend-panel').classList.remove('visible');
+            interiorPoints.length = 0;
+
+            const bbox = new THREE.Box3().setFromObject(wingGroup);
+            const center = bbox.getCenter(new THREE.Vector3());
+
+            // Build a 2D scatter of sample points around the wing's cross-section, biased
+            // toward it, then run a genuine Delaunay triangulation over that point set —
+            // the actual geometric step the article on the left describes.
+            const numPts = Math.max(60, Math.min(420, Math.round(config.density / 8)));
+            const pts2D = [];
+            let added = 0, guard = 0;
+            while (added < numPts && guard < numPts * 50) {
+                guard++;
+                const x = center.x + (Math.pow(Math.random(), 2) * (Math.random() > 0.5 ? 1 : -1)) * 15;
+                const y = center.y + (Math.pow(Math.random(), 2) * (Math.random() > 0.5 ? 1 : -1)) * 10;
+                if (x > bbox.min.x && x < bbox.max.x && y > bbox.min.y && y < bbox.max.y) continue; // keep wing hollow
+                pts2D.push({ x, y });
+                added++;
+            }
+            // Ring of frame points so the triangulation has a clean, closed outer boundary
+            const R = 17;
+            for (let a = 0; a < 24; a++) {
+                const ang = (a / 24) * Math.PI * 2;
+                pts2D.push({ x: center.x + Math.cos(ang) * R, y: center.y + Math.sin(ang) * R * 0.6 });
+            }
+
+            const triangles = delaunayTriangulate(pts2D);
+            interiorPoints = pts2D.map(p => new THREE.Vector3(p.x, p.y, center.z));
+
+            // Extrude the same 2D triangulation across a few spanwise slices for a
+            // volumetric mesh feel, coloring each cell by local flow speed.
+            const zSlices = [center.z - 4.2, center.z - 1.4, center.z + 1.4, center.z + 4.2];
+            const posArr = [], colArr = [], lineVerts = [], lineCols = [];
+
+            triangles.forEach(tri => {
+                const [a, b, c] = tri.map(i => pts2D[i]);
+                const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3;
+                if (cx > bbox.min.x && cx < bbox.max.x && cy > bbox.min.y && cy < bbox.max.y) return; // skip cells inside the wing
+
+                const speed = getVelocity(new THREE.Vector3(cx - center.x, cy - center.y, 0)).length();
+                const col = new THREE.Color().setHSL(Math.max(0, 0.62 - Math.min(1, speed * 0.55) * 0.62), 0.85, 0.5);
+
+                zSlices.forEach(z => {
+                    posArr.push(a.x, a.y, z, b.x, b.y, z, c.x, c.y, z);
+                    for (let k = 0; k < 3; k++) colArr.push(col.r, col.g, col.b);
+                    lineVerts.push(a.x, a.y, z, b.x, b.y, z, b.x, b.y, z, c.x, c.y, z, c.x, c.y, z, a.x, a.y, z);
+                    for (let k = 0; k < 6; k++) lineCols.push(col.r, col.g, col.b);
+                });
+            });
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+            geo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+            const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+            meshGroup.add(new THREE.Mesh(geo, mat));
+
+            const lgeo = new THREE.BufferGeometry();
+            lgeo.setAttribute('position', new THREE.Float32BufferAttribute(lineVerts, 3));
+            lgeo.setAttribute('color', new THREE.Float32BufferAttribute(lineCols, 3));
+            const lmat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending });
+            meshGroup.add(new THREE.LineSegments(lgeo, lmat));
+
+            // On the Mesh step itself, the triangulation is the whole point — show it.
+            meshGroup.visible = true;
+            config.meshOverlay = true;
+            const meshBtn = document.getElementById('btn-mesh-overlay');
+            if (meshBtn) meshBtn.classList.add('mesh-active');
+        }
+
+        function renderFlow() {
+            if(config.simState < 2) renderMesh();
+            config.simState = 3;
+            updateButtons('btn-flow');
+            document.getElementById('legend-panel').classList.add('visible');
+            
+            while(airflowGroup.children.length > 0) airflowGroup.remove(airflowGroup.children[0]);
+            flowParticles.length = 0;
+
+            const lines = 150;
+            const startX = -20;
+            
+            for(let i=0; i<lines; i++) {
+                const y = -8 + (Math.random() * 16);
+                const z = -4.5 + (Math.random() * 9);
+                
+                const trailLen = 30;
+                const pos = new Float32Array(trailLen * 3);
+                const col = new Float32Array(trailLen * 3);
+                
+                for(let j=0; j<trailLen; j++) {
+                    pos[j*3] = startX; pos[j*3+1] = y; pos[j*3+2] = z;
+                    col[j*3] = 0; col[j*3+1] = 0.2; col[j*3+2] = 0.8;
+                }
+                
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+                
+                const mat = new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending });
+                const line = new THREE.Line(geo, mat);
+                airflowGroup.add(line);
+                
+                flowParticles.push({
+                    line: line, head: new THREE.Vector3(startX, y, z), startY: y, startZ: z, len: trailLen
+                });
+            }
+
+            // A single batched point-sprite system, one glowing point per streamline, riding
+            // right at the leading edge. Plain lines read as flat vector graphics; a lit,
+            // additive-blended glow at the head sells the sense of an actual particle of air
+            // being carried along by the flow, not just a drawn curve.
+            const glowPos = new Float32Array(lines * 3);
+            const glowCol = new Float32Array(lines * 3);
+            for (let i = 0; i < lines; i++) {
+                glowPos[i*3] = startX; glowPos[i*3+1] = flowParticles[i].startY; glowPos[i*3+2] = flowParticles[i].startZ;
+                glowCol[i*3] = 0; glowCol[i*3+1] = 0.2; glowCol[i*3+2] = 0.8;
+            }
+            const glowGeo = new THREE.BufferGeometry();
+            glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPos, 3));
+            glowGeo.setAttribute('color', new THREE.BufferAttribute(glowCol, 3));
+            const glowMat = new THREE.PointsMaterial({
+                size: 0.4, map: smokeSpriteTexture, vertexColors: true, transparent: true,
+                opacity: 0.95, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false
+            });
+            flowGlowPoints = new THREE.Points(glowGeo, glowMat);
+            airflowGroup.add(flowGlowPoints);
+
+            // The triangular mesh did its pedagogical job on the previous step; hide it now so
+            // the airflow/smoke reads clearly, instead of fighting the wireframe for attention.
+            // The dedicated "Mesh" toggle brings it back on demand.
+            meshGroup.visible = false;
+            config.meshOverlay = false;
+            const meshBtn = document.getElementById('btn-mesh-overlay');
+            if (meshBtn) meshBtn.classList.remove('mesh-active');
+        }
+
+        // --- Mesh overlay: the triangulation is hidden once flow starts (so smoke/particles
+        // dominate, as in a real tunnel), but can be brought back on demand for inspection. ---
+        function toggleMeshOverlay() {
+            if (!meshGroup || meshGroup.children.length === 0) return; // nothing built yet
+            config.meshOverlay = !config.meshOverlay;
+            meshGroup.visible = config.meshOverlay;
+            document.getElementById('btn-mesh-overlay').classList.toggle('mesh-active', config.meshOverlay);
+        }
+
+        // --- Smoke Rake: colored streaklines, like the dye/smoke wands used in real wind-tunnel tests ---
+        function toggleSmoke() {
+            config.smokeMode = !config.smokeMode;
+            document.getElementById('btn-smoke').classList.toggle('smoke-active', config.smokeMode);
+
+            if (config.smokeMode) {
+                if (config.simState < 3) renderFlow();
+                buildSmokeRake();
+            } else {
+                while (smokeGroup.children.length > 0) smokeGroup.remove(smokeGroup.children[0]);
+                smokeParticles.length = 0;
+            }
+        }
+
+        function buildSmokeRake() {
+            while (smokeGroup.children.length > 0) smokeGroup.remove(smokeGroup.children[0]);
+            smokeParticles.length = 0;
+
+            // A grid of injection points upstream of the wing, like a physical smoke rake/comb
+            const rows = 5, cols = 7;
+            const startX = -18;
+            const trailLen = 90;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const y = -6 + (r / (rows - 1)) * 12;
+                    const z = -4 + (c / (cols - 1)) * 8;
+                    // Rainbow-by-lane coloring keeps each streakline analytically distinct as it
+                    // curls, separates and mixes downstream. The puff cloud riding along it is
+                    // desaturated toward a dusty grey-tan — that's what reads as real smoke rather
+                    // than a neon dye line.
+                    const hue = (c / cols + r * 0.07) % 1;
+                    const baseColor = new THREE.Color().setHSL(hue, 0.8, 0.6);
+                    const dustColor = new THREE.Color().setHSL(hue, 0.2, 0.74);
+
+                    const pos = new Float32Array(trailLen * 3);
+                    const col = new Float32Array(trailLen * 3);
+                    const pcol = new Float32Array(trailLen * 3);
+                    for (let j = 0; j < trailLen; j++) {
+                        pos[j*3] = startX; pos[j*3+1] = y; pos[j*3+2] = z;
+                        col[j*3] = 0; col[j*3+1] = 0; col[j*3+2] = 0;
+                        pcol[j*3] = 0; pcol[j*3+1] = 0; pcol[j*3+2] = 0;
+                    }
+
+                    const geo = new THREE.BufferGeometry();
+                    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+                    const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending });
+                    const line = new THREE.Line(geo, mat);
+                    smokeGroup.add(line);
+
+                    // Volumetric dust-puff cloud: shares the exact same position buffer as the
+                    // line above (moves for free), rendered as soft round sprites so the trail
+                    // billows and thickens like real smoke instead of reading as thin wire.
+                    const puffGeo = new THREE.BufferGeometry();
+                    puffGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                    puffGeo.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
+                    const puffMat = new THREE.PointsMaterial({
+                        size: 0.8, map: smokeSpriteTexture, vertexColors: true, transparent: true,
+                        opacity: 0.55, depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending
+                    });
+                    const puffs = new THREE.Points(puffGeo, puffMat);
+                    smokeGroup.add(puffs);
+
+                    smokeParticles.push({
+                        line, puffs, head: new THREE.Vector3(startX, y, z), startY: y, startZ: z,
+                        len: trailLen, baseColor, dustColor
+                    });
+                }
+            }
+        }
+
+        // --- Wind Tunnel Mode: a real test-chamber experience, not just a darker screen.
+        // Swaps the void for a hazy, floodlit duct — contraction cone, honeycomb flow
+        // straightener, glass test section, mounting sting and diffuser — and always has
+        // flow/smoke running, since a real tunnel is never switched on to look at nothing. ---
+        function toggleTunnel() {
+            config.tunnelMode = !config.tunnelMode;
+            document.getElementById('btn-tunnel').classList.toggle('tunnel-active', config.tunnelMode);
+            document.getElementById('canvas-container').classList.toggle('tunnel-mode', config.tunnelMode);
+
+            if (config.tunnelMode) {
+                setView('side');
+
+                // A real test section isn't a dark void — it's daylight/floodlit air, thick
+                // with haze. Lighten and warm the fog + background instead of just dimming.
+                scene.fog.density = baseFogDensity * 2.4;
+                scene.fog.color.setHex(tunnelFogColor);
+                scene.background.setHex(0x24344a);
+                if (dustPoints) {
+                    dustPoints.material.opacity = 0.8;
+                    dustPoints.material.size = 0.2;
+                    dustPoints.material.color.setHex(tunnelDustColor);
+                }
+
+                buildTunnelChamber();
+
+                // A wind tunnel that's "on" is always moving air — bring up the flow and the
+                // smoke rake automatically so entering Tunnel mode feels like starting a run.
+                if (config.simState < 3) renderFlow();
+                if (!config.smokeMode) toggleSmoke();
+            } else {
+                scene.fog.density = baseFogDensity;
+                scene.fog.color.setHex(baseFogColor);
+                scene.background.setHex(0x000000);
+                if (dustPoints) {
+                    dustPoints.material.opacity = 0.4;
+                    dustPoints.material.size = 0.11;
+                    dustPoints.material.color.setHex(baseDustColor);
+                }
+                while (tunnelGroup.children.length > 0) tunnelGroup.remove(tunnelGroup.children[0]);
+                tunnelLights = [];
+            }
+        }
+
+        function buildTunnelChamber() {
+            while (tunnelGroup.children.length > 0) tunnelGroup.remove(tunnelGroup.children[0]);
+            tunnelLights = [];
+
+            const halfY = 9.5, halfZ = 10, halfX = 22;
+
+            // Glass-like duct walls: low roughness + a clearcoat sheen + a mild transmission
+            // hint (harmlessly ignored on older renderers) so the test-section reads as an
+            // actual acrylic viewing pane catching the floodlights, not a flat grey plane.
+            const wallMat = new THREE.MeshPhysicalMaterial({
+                color: 0x9fb4cc, transparent: true, opacity: 0.16, side: THREE.DoubleSide,
+                roughness: 0.08, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.05,
+                transmission: 0.35, reflectivity: 0.6, envMapIntensity: 1.6
+            });
+
+            // Full rectangular test-section duct: floor, ceiling AND side glass, so the model
+            // reads as enclosed in a chamber, not floating in open space.
+            const horizGeo = new THREE.PlaneGeometry(halfX * 2, halfZ * 2);
+            const top = new THREE.Mesh(horizGeo, wallMat); top.rotation.x = Math.PI / 2; top.position.y = halfY; tunnelGroup.add(top);
+            const bottom = new THREE.Mesh(horizGeo, wallMat); bottom.rotation.x = Math.PI / 2; bottom.position.y = -halfY; bottom.receiveShadow = true; tunnelGroup.add(bottom);
+            const vertGeo = new THREE.PlaneGeometry(halfX * 2, halfY * 2);
+            const left = new THREE.Mesh(vertGeo, wallMat); left.rotation.y = Math.PI / 2; left.position.z = -halfZ; tunnelGroup.add(left);
+            const right = new THREE.Mesh(vertGeo, wallMat); right.rotation.y = Math.PI / 2; right.position.z = halfZ; tunnelGroup.add(right);
+
+            // Duct ribs / seams for a sense of scale, like the metal framing between glass panels
+            const ribMat = new THREE.LineBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.25 });
+            const ribXs = [];
+            for (let x = -halfX + 4; x <= halfX - 4; x += 4) ribXs.push(x);
+            ribXs.forEach(x => {
+                const pts = [
+                    new THREE.Vector3(x, -halfY, -halfZ), new THREE.Vector3(x, halfY, -halfZ),
+                    new THREE.Vector3(x, halfY, -halfZ), new THREE.Vector3(x, halfY, halfZ),
+                    new THREE.Vector3(x, -halfY, -halfZ), new THREE.Vector3(x, -halfY, halfZ),
+                    new THREE.Vector3(x, halfY, halfZ), new THREE.Vector3(x, -halfY, halfZ)
+                ];
+                tunnelGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), ribMat));
+            });
+
+            // Rivets at each rib's four corners — the bolted-panel detail that sells a duct as
+            // a built structure rather than a see-through box.
+            const rivetGeo = new THREE.SphereGeometry(0.1, 6, 6);
+            const rivetMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.3, envMapIntensity: 1.4 });
+            const rivetMesh = new THREE.InstancedMesh(rivetGeo, rivetMat, ribXs.length * 4);
+            const rDummy = new THREE.Object3D();
+            let rIdx = 0;
+            ribXs.forEach(x => {
+                [[halfY, -halfZ], [halfY, halfZ], [-halfY, -halfZ], [-halfY, halfZ]].forEach(([y, z]) => {
+                    rDummy.position.set(x, y, z);
+                    rDummy.updateMatrix();
+                    rivetMesh.setMatrixAt(rIdx++, rDummy.matrix);
+                });
+            });
+            rivetMesh.instanceMatrix.needsUpdate = true;
+            tunnelGroup.add(rivetMesh);
+
+            // Honeycomb flow-straightener: real hexagonal-tube cells (not just grid lines) just
+            // upstream of the test section, the way tunnels physically settle intake air into
+            // parallel flow before it reaches the model.
+            const honeyX = -halfX - 2;
+            const hRows = 9, hCols = 9;
+            const cellMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b, metalness: 0.55, roughness: 0.5, transparent: true, opacity: 0.6, side: THREE.DoubleSide
+            });
+            const cellGeo = new THREE.CylinderGeometry(0.5, 0.5, 1.6, 6, 1, true);
+            const honeyMesh = new THREE.InstancedMesh(cellGeo, cellMat, hRows * hCols);
+            const hDummy = new THREE.Object3D();
+            let hIdx = 0;
+            for (let r = 0; r < hRows; r++) {
+                const y = -halfY + ((r + 0.5) / hRows) * halfY * 2;
+                for (let c = 0; c < hCols; c++) {
+                    const z = -halfZ + ((c + 0.5) / hCols) * halfZ * 2;
+                    hDummy.position.set(honeyX, y, z);
+                    hDummy.rotation.z = Math.PI / 2; // orient the tube's axis along the flow (x)
+                    hDummy.updateMatrix();
+                    honeyMesh.setMatrixAt(hIdx++, hDummy.matrix);
+                }
+            }
+            honeyMesh.instanceMatrix.needsUpdate = true;
+            tunnelGroup.add(honeyMesh);
+            const honeyFrame = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.PlaneGeometry(halfZ * 2, halfY * 2)),
+                new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.4 })
+            );
+            honeyFrame.rotation.y = Math.PI / 2;
+            honeyFrame.position.x = honeyX;
+            tunnelGroup.add(honeyFrame);
+
+            // Contraction cone: the inlet mouth narrows down into the honeycomb + test section,
+            // exactly like the funnel that accelerates and smooths intake air in a real tunnel.
+            const coneMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.3 });
+            const mouthY = halfY * 1.7, mouthZ = halfZ * 1.7, mouthX = honeyX - 9;
+            const coneCorners = [
+                [mouthY, mouthZ], [mouthY, -mouthZ], [-mouthY, mouthZ], [-mouthY, -mouthZ]
+            ];
+            const innerCorners = [[halfY, halfZ], [halfY, -halfZ], [-halfY, halfZ], [-halfY, -halfZ]];
+            coneCorners.forEach((mc, i) => {
+                const ic = innerCorners[i];
+                const pts = [new THREE.Vector3(mouthX, mc[0], mc[1]), new THREE.Vector3(honeyX, ic[0], ic[1])];
+                tunnelGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), coneMat));
+            });
+            const mouthRing = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(mouthX, mouthY, mouthZ), new THREE.Vector3(mouthX, mouthY, -mouthZ),
+                new THREE.Vector3(mouthX, mouthY, -mouthZ), new THREE.Vector3(mouthX, -mouthY, -mouthZ),
+                new THREE.Vector3(mouthX, -mouthY, -mouthZ), new THREE.Vector3(mouthX, -mouthY, mouthZ),
+                new THREE.Vector3(mouthX, -mouthY, mouthZ), new THREE.Vector3(mouthX, mouthY, mouthZ)
+            ]);
+            tunnelGroup.add(new THREE.LineSegments(mouthRing, coneMat));
+
+            // Diffuser: the outlet widens back out downstream, returning air to the room/fan
+            const diffX = halfX + 9, diffY = halfY * 1.6, diffZ = halfZ * 1.6;
+            const diffCorners = [[diffY, diffZ], [diffY, -diffZ], [-diffY, diffZ], [-diffY, -diffZ]];
+            diffCorners.forEach((dc, i) => {
+                const ic = innerCorners[i];
+                const pts = [new THREE.Vector3(halfX, ic[0], ic[1]), new THREE.Vector3(diffX, dc[0], dc[1])];
+                tunnelGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), coneMat));
+            });
+
+            // Mounting sting: the strut that holds a real model steady from the floor of the
+            // tunnel — brushed metal, not a flat unlit color.
+            const stingMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.75, roughness: 0.35, envMapIntensity: 1.4 });
+            const sting = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, halfY - 1.5, 12), stingMat);
+            sting.position.set(1.5, -halfY + (halfY - 1.5) / 2 + 0.2, 0);
+            sting.castShadow = true;
+            tunnelGroup.add(sting);
+
+            // Floodlights: the cool, even side lighting of test-section photography, instead of
+            // one dim ambient wash.
+            const flood1 = new THREE.PointLight(0xe0f2fe, 1.1, 40);
+            flood1.position.set(-4, 6, halfZ - 1);
+            tunnelGroup.add(flood1); tunnelLights.push(flood1);
+
+            const flood2 = new THREE.PointLight(0xe0f2fe, 1.1, 40);
+            flood2.position.set(-4, 6, -halfZ + 1);
+            tunnelGroup.add(flood2); tunnelLights.push(flood2);
+
+            const rim = new THREE.PointLight(0x7dd3fc, 0.6, 50);
+            rim.position.set(halfX - 4, -4, 0);
+            tunnelGroup.add(rim); tunnelLights.push(rim);
+        }
+
+        function getVelocity(pos) {
+            const angle = config.aoa * Math.PI / 180;
+            const dx = pos.x; const dy = pos.y;
+            const r2 = dx*dx + dy*dy; const r = Math.sqrt(r2);
+            
+            let vx = Math.cos(angle);
+            let vy = Math.sin(angle);
+            let vz = 0;
+            
+            if (r > 0.1 && r < 15) {
+                // Dipole approximation
+                const rad = 4.0; 
+                const R2 = rad*rad;
+                const r4 = r2*r2;
+                vx = Math.cos(angle) - Math.cos(angle)*(R2*(dx*dx - dy*dy))/r4 - Math.sin(angle)*(R2*2*dx*dy)/r4;
+                vy = Math.sin(angle) + Math.cos(angle)*(R2*2*dx*dy)/r4 - Math.sin(angle)*(R2*(dx*dx - dy*dy))/r4;
+                
+                // Vortex (Lift)
+                const circ = config.c_l * 3.0; // scale visually
+                vx -= circ * dy / (2*Math.PI*r2);
+                vy += circ * dx / (2*Math.PI*r2);
+            }
+            return new THREE.Vector3(vx, vy, vz);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+
+            if (dustPoints) {
+                const angle = config.aoa * Math.PI / 180;
+                const drift = 0.008 + (config.speed / 5000);
+                const t = performance.now() * 0.00015;
+                const pos = dustPoints.geometry.attributes.position.array;
+                for (let i = 0; i < pos.length; i += 3) {
+                    pos[i]   += Math.cos(angle) * drift;
+                    pos[i+1] += Math.sin(angle) * drift + Math.sin(t + i) * 0.0025; // gentle vertical wander
+                    pos[i+2] += Math.cos(t * 1.3 + i) * 0.0015;
+                    if (pos[i] > 30) { pos[i] = -30; pos[i+1] = (Math.random() - 0.5) * 26; pos[i+2] = (Math.random() - 0.5) * 30; }
+                }
+                dustPoints.geometry.attributes.position.needsUpdate = true;
+            }
+            
+            if (config.simState === 3) {
+                const speedScale = config.speed / 200; // normalized for animation speed
+
+                flowParticles.forEach((p, idx) => {
+                    // RK2 (midpoint method): sample velocity at the current point and at a
+                    // half-step ahead, then advance using the midpoint velocity. This tracks
+                    // curved streamlines (e.g. around the wing) more faithfully than plain Euler.
+                    const k1 = getVelocity(p.head);
+                    const mid = new THREE.Vector3(
+                        p.head.x + k1.x * speedScale * 0.5,
+                        p.head.y + k1.y * speedScale * 0.5,
+                        p.head.z + k1.z * speedScale * 0.5
+                    );
+                    const vel = getVelocity(mid);
+                    const speed = vel.length();
+
+                    let dx = vel.x * speedScale, dy = vel.y * speedScale, dz = vel.z * speedScale;
+
+                    // Past the wing, separated/stalled flow sheds a jittery turbulent wake
+                    if (config.stallState !== 'attached' && p.head.x > -3 && p.head.x < 12 && Math.abs(p.head.y) < 7) {
+                        const jitter = config.stallState === 'stalled' ? 0.16 : 0.06;
+                        dy += (Math.random() - 0.5) * jitter;
+                        dz += (Math.random() - 0.5) * jitter;
+                    }
+
+                    p.head.x += dx;
+                    p.head.y += dy;
+                    p.head.z += dz;
+                    
+                    if(p.head.x > 20 || Math.abs(p.head.y) > 15) {
+                        p.head.set(-20, p.startY, p.startZ); // Reset
+                    }
+                    
+                    const pos = p.line.geometry.attributes.position.array;
+                    const col = p.line.geometry.attributes.color.array;
+                    
+                    for(let i=p.len-1; i>0; i--) {
+                        pos[i*3] = pos[(i-1)*3]; pos[i*3+1] = pos[(i-1)*3+1]; pos[i*3+2] = pos[(i-1)*3+2];
+                        col[i*3] = col[(i-1)*3]*0.92; col[i*3+1] = col[(i-1)*3+1]*0.92; col[i*3+2] = col[(i-1)*3+2]*0.92;
+                    }
+                    
+                    pos[0] = p.head.x; pos[1] = p.head.y; pos[2] = p.head.z;
+                    
+                    // Color mapping based on speed (Blue -> Red)
+                    const normSpeed = Math.min(1, Math.max(0, speed - 0.5));
+                    const headCol = new THREE.Color().setHSL(0.66 - normSpeed*0.66, 1, 0.5);
+                    col[0] = headCol.r; col[1] = headCol.g; col[2] = headCol.b;
+                    
+                    p.line.geometry.attributes.position.needsUpdate = true;
+                    p.line.geometry.attributes.color.needsUpdate = true;
+
+                    // Keep the glowing head sprite riding right at the leading point, lit with
+                    // the same speed-mapped color as the line it belongs to.
+                    if (flowGlowPoints) {
+                        const gp = flowGlowPoints.geometry.attributes.position.array;
+                        const gc = flowGlowPoints.geometry.attributes.color.array;
+                        gp[idx*3] = p.head.x; gp[idx*3+1] = p.head.y; gp[idx*3+2] = p.head.z;
+                        gc[idx*3] = headCol.r; gc[idx*3+1] = headCol.g; gc[idx*3+2] = headCol.b;
+                    }
+                });
+
+                if (flowGlowPoints) {
+                    flowGlowPoints.geometry.attributes.position.needsUpdate = true;
+                    flowGlowPoints.geometry.attributes.color.needsUpdate = true;
+                }
+
+                if (config.smokeMode) {
+                    const smokeScale = speedScale * 0.75; // slightly slower drift reads as denser smoke
+                    smokeParticles.forEach(p => {
+                        const k1 = getVelocity(p.head);
+                        const mid = new THREE.Vector3(
+                            p.head.x + k1.x * smokeScale * 0.5,
+                            p.head.y + k1.y * smokeScale * 0.5,
+                            p.head.z + k1.z * smokeScale * 0.5
+                        );
+                        const vel = getVelocity(mid);
+
+                        let dx = vel.x * smokeScale, dy = vel.y * smokeScale, dz = vel.z * smokeScale;
+
+                        // Dramatic curling/mixing wake once the flow separates
+                        if (config.stallState !== 'attached' && p.head.x > -3 && p.head.x < 14 && Math.abs(p.head.y) < 8) {
+                            const jitter = config.stallState === 'stalled' ? 0.22 : 0.09;
+                            dy += (Math.random() - 0.5) * jitter;
+                            dz += (Math.random() - 0.5) * jitter;
+                        }
+
+                        p.head.x += dx; p.head.y += dy; p.head.z += dz;
+                        if (p.head.x > 20 || Math.abs(p.head.y) > 15) {
+                            p.head.set(-18, p.startY, p.startZ);
+                        }
+
+                        const pos = p.line.geometry.attributes.position.array;
+                        const col = p.line.geometry.attributes.color.array;
+                        const pcol = p.puffs.geometry.attributes.color.array;
+
+                        for (let i = p.len - 1; i > 0; i--) {
+                            pos[i*3] = pos[(i-1)*3]; pos[i*3+1] = pos[(i-1)*3+1]; pos[i*3+2] = pos[(i-1)*3+2];
+                            // Slower decay than the analysis streamlines: real smoke lingers and thins out
+                            col[i*3] = col[(i-1)*3]*0.975; col[i*3+1] = col[(i-1)*3+1]*0.975; col[i*3+2] = col[(i-1)*3+2]*0.975;
+                            // The puff cloud lingers even longer and fades more gradually, like a
+                            // slowly dispersing plume rather than a crisp line
+                            pcol[i*3] = pcol[(i-1)*3]*0.985; pcol[i*3+1] = pcol[(i-1)*3+1]*0.985; pcol[i*3+2] = pcol[(i-1)*3+2]*0.985;
+                        }
+                        pos[0] = p.head.x; pos[1] = p.head.y; pos[2] = p.head.z;
+                        col[0] = p.baseColor.r; col[1] = p.baseColor.g; col[2] = p.baseColor.b;
+                        pcol[0] = p.dustColor.r; pcol[1] = p.dustColor.g; pcol[2] = p.dustColor.b;
+
+                        p.line.geometry.attributes.position.needsUpdate = true;
+                        p.line.geometry.attributes.color.needsUpdate = true;
+                        p.puffs.geometry.attributes.position.needsUpdate = true;
+                        p.puffs.geometry.attributes.color.needsUpdate = true;
+                    });
+                }
+            }
+
+            // Light shafts drift very slowly and flicker a touch, like dust-laden air catching
+            // a fixed light source rather than a static painted-on effect.
+            if (lightShaftGroup) {
+                const t = performance.now() * 0.0002;
+                lightShaftGroup.children.forEach((s, i) => {
+                    s.material.opacity = 0.035 + Math.abs(Math.sin(t * 3 + i)) * 0.02;
+                });
+            }
+
+            // Sun glow: brighten only when the camera is actually looking roughly toward the
+            // key light's direction, like a real lens catching a glare, not a fixed sticker.
+            if (sunGlowSprite) {
+                const viewDir = camera.getWorldDirection(new THREE.Vector3());
+                const alignment = Math.max(0, viewDir.dot(sunGlowDir));
+                const target = Math.pow(alignment, 6) * 0.9;
+                sunGlowSprite.material.opacity += (target - sunGlowSprite.material.opacity) * 0.1;
+                sunGlowSprite.position.copy(camera.position).add(sunGlowDir.clone().multiplyScalar(80));
+                const s = 14 + alignment * 10;
+                sunGlowSprite.scale.set(s, s, 1);
+            }
+
+            if (filmPass) filmPass.uniforms.time.value = performance.now() * 0.001;
+
+            if (composer) composer.render();
+            else renderer.render(scene, camera);
+        }
+
+        function togglePanel(panelId, btn) {
+            const panel = document.getElementById(panelId);
+            const isVisible = panel.classList.contains('visible');
+            
+            // Hide all panels
+            document.querySelectorAll('.overlay-panel').forEach(p => p.classList.remove('visible'));
+            document.querySelectorAll('.btn').forEach(b => b.classList.remove('panel-active'));
+            
+            if (!isVisible) {
+                panel.classList.add('visible');
+                btn.classList.add('panel-active');
+            }
+        }
+
+        function setView(preset) {
+            const dist = 22;
+            const targets = {
+                iso:  { pos: new THREE.Vector3(15, 8, 20), up: new THREE.Vector3(0, 1, 0) },
+                side: { pos: new THREE.Vector3(0, 0, dist * 1.4), up: new THREE.Vector3(0, 1, 0) },
+                top:  { pos: new THREE.Vector3(0, dist * 1.4, 0.001), up: new THREE.Vector3(0, 0, -1) }
+            };
+            const t = targets[preset] || targets.iso;
+            camera.up.copy(t.up);
+            camera.position.copy(t.pos);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        function updateButtons(activeId) {
+            ['btn-outline', 'btn-points', 'btn-flow'].forEach(id => {
+                const el = document.getElementById(id);
+                if(id === activeId) el.classList.add('active-step');
+                else el.classList.remove('active-step');
+            });
+        }
+
+        function toggleFullScreen() {
+            const pane = document.getElementById('simulation-pane');
+            
+            // Toggle our CSS fallback class to fill the viewport
+            pane.classList.toggle('pseudo-fullscreen');
+            
+            if (pane.classList.contains('pseudo-fullscreen')) {
+                // Try native fullscreen if available, catch error silently if blocked by iframe permissions
+                if (pane.requestFullscreen) {
+                    pane.requestFullscreen().catch(err => {
+                        console.warn(`Native fullscreen unavailable (${err.message}). Using windowed fallback.`);
+                    });
+                }
+            } else {
+                // Exit native fullscreen if active
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(err => {});
+                }
+            }
+            
+            // Trigger resize so ThreeJS canvas updates immediately
+            setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+        }
+
+        // Sync fallback when pressing Escape or exiting native fullscreen
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                document.getElementById('simulation-pane').classList.remove('pseudo-fullscreen');
+            }
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.getElementById('simulation-pane').classList.remove('pseudo-fullscreen');
+                setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+            }
+        });
+
+        // Setup Event Listeners — lazy-initialized the first time the
+        // simulation section actually scrolls into view, matching the
+        // "reach it by scrolling" layout and keeping the article fast to load.
+        let simSectionEverVisible = false;
+
+        function initSimulation() {
+            init3D();
+            initCharts();
+            renderOutline();
+            setTimeout(renderMesh, 400);
+
+            // Toolbar buttons
+            document.getElementById('btn-outline').addEventListener('click', renderOutline);
+            document.getElementById('btn-points').addEventListener('click', renderMesh);
+            document.getElementById('btn-flow').addEventListener('click', renderFlow);
+
+            // Orientation is now free-drag only (OrbitControls); double-click/double-tap the
+            // canvas recenters the camera instead of needing dedicated preset buttons.
+            document.getElementById('canvas-container').addEventListener('dblclick', () => {
+                setView(config.tunnelMode ? 'side' : 'iso');
+            });
+
+            // Numerical tables panel
+            updateTableData();
+            document.getElementById('table-selector').addEventListener('change', (e) => {
+                currentTableType = e.target.value;
+                updateTableData();
+            });
+            // Keep the PDE table live while it's open, since it reflects the running flow field
+            setInterval(() => {
+                const panel = document.getElementById('tables-panel');
+                if (panel.classList.contains('visible') && currentTableType === 'pde') updateTableData();
+            }, 800);
+
+            // Toolbar buttons
+            document.getElementById('btn-outline').addEventListener('click', renderOutline);
+            document.getElementById('btn-points').addEventListener('click', renderMesh);
+            document.getElementById('btn-flow').addEventListener('click', renderFlow);
+
+            // Settings sliders
+            document.getElementById('sim-aoa').addEventListener('input', (e) => {
+                config.aoa = parseFloat(e.target.value);
+                document.getElementById('val-aoa').innerText = config.aoa + "°";
+                updatePhysicsCalculations();
+                // Capture the step (and smoke state) the user was on *before* re-rendering, since
+                // renderOutline() resets simState/smokeMode internally and would otherwise silently
+                // drop back to Outline and kill any active smoke-rake visualization.
+                const prevState = config.simState;
+                const prevSmoke = config.smokeMode;
+                if (prevState > 0) renderOutline(); // Re-render to show rotation
+                if (prevState === 2) renderMesh();
+                if (prevState === 3) renderFlow();
+                if (prevSmoke && config.simState === 3) {
+                    config.smokeMode = true;
+                    document.getElementById('btn-smoke').classList.add('smoke-active');
+                    buildSmokeRake();
+                }
+            });
+
+            document.getElementById('sim-speed').addEventListener('input', (e) => {
+                config.speed = parseInt(e.target.value);
+                document.getElementById('val-speed').innerText = config.speed + " m/s";
+                updatePhysicsCalculations();
+            });
+
+            document.getElementById('sim-density').addEventListener('input', (e) => {
+                config.density = parseInt(e.target.value);
+                document.getElementById('val-density').innerText = config.density;
+                if(config.simState === 2) renderMesh();
+            });
+        }
+
+        const simObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && !simSectionEverVisible) {
+                    simSectionEverVisible = true;
+                    initSimulation();
+                }
+            });
+        }, { threshold: 0.15 });
+
+        window.addEventListener('load', () => {
+            simObserver.observe(document.getElementById('simulation-section'));
+        });
+    </script>
+</body>
+</html>
